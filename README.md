@@ -11,6 +11,7 @@ another discord bot with features no one asked for
 - Outdated Despacito!
 - [osu!](https://osu.ppy.sh) profile fetching!
 - Dice rolling!
+- Count calendar days with `/daysuntil date:2028-02-29 timezone:America/New_York`. Omit the time zone for UTC. Past dates show days since.
 
 # running
 slabbot uses the [`pnpm`](https://pnpm.io/) package manager, go install that (`npm` *might* work? No promises, though.)
@@ -18,6 +19,7 @@ slabbot uses the [`pnpm`](https://pnpm.io/) package manager, go install that (`n
 slabbot is also built on [node.js](https://nodejs.org) v18.x (v18.4.0 as of writing).
 
 Install dependencies with `pnpm i` and then build with `pnpm build` (or `pnpm tsc`).
+After building, run `node --test` to test the date command without a Discord connection.
 
 Create a .env file with `pnpm run setup` (see [setup.js](/setup.js)). You can also fill this out if you'd like:
 ```sh
