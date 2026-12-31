@@ -6,7 +6,7 @@ import {Command} from "../Interfaces";
 import {generateCommandProblemEmbed} from "../Utilities.js";
 import logger from "../logger.js";
 
-const regex = /^([0-9]+|)d([0-9]+)$/;
+const regex = /^(?:[1-9][0-9]*)?d[0-9]+$/;
 
 export default class implements Command {
 	data = new SlashCommandBuilder()
@@ -15,14 +15,14 @@ export default class implements Command {
 
 		.addStringOption(option =>
 			option.setName("dice")
-				.setDescription("dice notation. AdX, where A is the amount of dice, and X for the number of sides.")
+				.setDescription("dice notation, e.g. d20 or 2d6 + 1d20.")
 				.setRequired(true));
 	execute = async (interaction: ChatInputCommandInteraction) => {
 		const embeds = [];
 		const diceString = interaction.options.getString("dice", true);
 
-		/* Make sure it's valid dice notation or something */
-		if (!regex.test(diceString)) {
+		const terms = diceString.split("+").map(term => term.trim());
+		if (!terms.every(term => regex.test(term))) {
 			return interaction.reply({
 				content: "invalid dice",
 				embeds: [invalidStringError],
@@ -30,8 +30,11 @@ export default class implements Command {
 			});
 		}
 
-		let [diceCount, diceSides] = diceString.split("d").map(a => Number(a));
-		diceCount ||= 1;
+		const groups = terms.map(term => {
+			const [count, sides] = term.split("d");
+			return {count: Number(count || 1), sides: Number(sides)};
+		});
+		const diceCount = groups.reduce((sum, group) => sum + group.count, 0);
 
 		/* Too many dice */
 		if (diceCount > 100) {
@@ -43,7 +46,7 @@ export default class implements Command {
 		}
 
 		/* Too many sides */
-		if (diceSides > 1000) {
+		if (groups.some(group => group.sides > 1000)) {
 			return interaction.reply({
 				content: "how would i even throw this thing.",
 				embeds: [tooManySidesError],
@@ -52,7 +55,7 @@ export default class implements Command {
 		}
 
 		/* Not enough sides */
-		if (diceSides < 2) {
+		if (groups.some(group => group.sides < 2)) {
 			return interaction.reply({
 				content: "_ _",
 				embeds: [notEnoughSidesError],
@@ -65,17 +68,16 @@ export default class implements Command {
 		/* Rolling the dice! */
 		const diceRolls: number[] = [];
 		let total = 0;
-		const max = diceSides;
-		const min = 1;
-
 		const minPossible = diceCount;
-		const maxPossible = max * diceCount;
+		let maxPossible = 0;
 
-		for (let i = 0; i < diceCount; i++) {
-			// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math/random#getting_a_random_integer_between_two_values_inclusive
-			const roll = Math.floor((Math.random() * (max - min + 1)) + min);
-			diceRolls.push(roll);
-			total += roll;
+		for (const {count, sides} of groups) {
+			maxPossible += count * sides;
+			for (let i = 0; i < count; i++) {
+				const roll = Math.floor(Math.random() * sides) + 1;
+				diceRolls.push(roll);
+				total += roll;
+			}
 		}
 
 		const percent = (total - minPossible) / (maxPossible - minPossible);
@@ -86,7 +88,7 @@ export default class implements Command {
 		const average = (total / diceCount).toFixed(2);
 
 		embeds.push(new EmbedBuilder()
-			.setTitle(`rolled ${diceCount} d${diceSides}!`)
+			.setTitle(groups.length === 1 ? `rolled ${diceCount} d${groups[0].sides}!` : `rolled ${diceCount} dice!`)
 			.setDescription("`" + diceRolls.join("` `") + "`")
 			.setColor(color)
 			.setFooter({
@@ -105,7 +107,7 @@ export default class implements Command {
 const invalidStringError = generateCommandProblemEmbed(
 	"are these dice?",
 	"It doesn't seem you put in valid dice notation — `AdX`, where `A` is the amount of dice, and `X` is the number of sides to the dice. `A` can be omitted if you are rolling only one die.\n"
-	+ "Internally, your input is matched against this regex:\n"
+	+ "Separate groups with a plus sign, like `2d6 + 1d20`. Each group must match:\n"
 	+ "```js\n const regex =" + regex.toString() + "\n```",
 	"error",
 );
